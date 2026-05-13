@@ -3,6 +3,7 @@ import db from '../src/index.js'
 import { userTable ,userSessions } from '../src/db/schema.js'
 import {randomBytes,createHmac} from 'node:crypto'
 import { eq } from "drizzle-orm"
+import jwt  from "jsonwebtoken";
 
 const router = express.Router();
 
@@ -41,22 +42,32 @@ router.post('/signup',async(req,res)=>{
 
 }); //signup
 router.post('/login',async(req,res)=>{
-    const {email,password} = req.body;
+     const {email,password} = req.body;
 
-    const [Exist_user] =  await db.select().from(userTable).where(table=>eq(table.email, email));
+     const [Exist_user] =  await db.select().from(userTable).where(table=>eq(table.email, email));
 
-    if(!Exist_user)return res.status(404).json({err:"No such user found"});
+     if(!Exist_user)return res.status(404).json({err:"No such user found"});
 
 
-    const newHashedPassword = createHmac('sha256',Exist_user.salt).update(password).digest('hex');
+     const newHashedPassword = createHmac('sha256',Exist_user.salt).update(password).digest('hex');
 
-    if(newHashedPassword == Exist_user.password){
-        const [session] = await db.insert(userSessions).values({
-            userId : Exist_user.id,
+     if(newHashedPassword == Exist_user.password){
+    //     const [session] = await db.insert(userSessions).values({
+    //         userId : Exist_user.id,
 
-        }).returning({id: userSessions.id});
-        return res.status(201).json({status:'success' ,'sessionId' : session.id});
+    //     }).returning({id: userSessions.id});
+    //     return res.status(201).json({status:'success' ,'sessionId' : session.id});
+    // } here we were working with stateful session generation but now i will consider the stateless state generation.
+
+    const payload = {
+        id:Exist_user.id,
+        email:Exist_user.email,
+        name: Exist_user.name
     }
+
+    const token = jwt.sign(payload,process.env.SECRET_KEY,{expiresIn:'1m'});
+    return res.status(201).json({status:"Success",token:token});
+}
     return res.status(400).json({error:"wrong password"});
 });//
 
